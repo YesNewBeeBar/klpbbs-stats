@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>苦力怕论坛帖子数据 · 静态调用示例</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">KLPBBS STATS · STATIC WIDGET</p>
+          <h1>把帖子数据带进你的网页</h1>
+          <p class="hero-sub">
+            这是一个不需要构建工具的静态页面示例：只通过公开只读 API 取数，可直接参考接入 GitHub Pages。
+          </p>
+        </div>
+        <div class="hero-badge">
+          <span class="pulse"></span>
+          只读 · 公开数据
+        </div>
+      </header>
+
+      <section class="toolbar" aria-label="连接设置">
+        <label class="field field-grow">
+          <span>API 地址</span>
+          <input id="apiBase" type="url" spellcheck="false" placeholder="https://your-api-host.example" />
+        </label>
+        <button id="connectBtn" class="button button-primary" type="button">连接并刷新</button>
+        <span id="status" class="status" role="status">准备连接…</span>
+      </section>
+
+      <section id="empty" class="empty" hidden>
+        <h2>还没有可展示的帖子</h2>
+        <p>先在服务器上添加并采集至少一个帖子，并开启「公开只读模式」。</p>
+      </section>
+
+      <section id="content" hidden>
+        <div class="controls">
+          <label class="field">
+            <span>选择帖子</span>
+            <select id="threadSelect"></select>
+          </label>
+          <label class="field">
+            <span>折线/柱状图指标</span>
+            <select id="metricSelect">
+              <option value="views">浏览量</option>
+              <option value="replies">评论量</option>
+              <option value="downloads">附件下载量</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>增量粒度</span>
+            <select id="granularitySelect">
+              <option value="poll">每次抓取</option>
+              <option value="day" selected>每日</option>
+              <option value="week">每周</option>
+              <option value="month">每月</option>
+            </select>
+          </label>
+        </div>
+
+        <article class="thread-card">
+          <div class="thread-head">
+            <div>
+              <h2 id="threadTitle">—</h2>
+              <a id="threadLink" href="#" target="_blank" rel="noreferrer">打开原帖 ↗</a>
+            </div>
+            <span id="threadTime" class="muted"></span>
+          </div>
+          <div class="metrics">
+            <div class="metric"><span>浏览量</span><strong id="metricViews">—</strong><small id="deltaViews"></small></div>
+            <div class="metric"><span>评论量</span><strong id="metricReplies">—</strong><small id="deltaReplies"></small></div>
+            <div class="metric"><span>附件下载量</span><strong id="metricDownloads">—</strong><small id="deltaDownloads"></small></div>
+          </div>
+        </article>
+
+        <section class="charts">
+          <figure class="chart-card chart-wide">
+            <figcaption><strong>累计趋势</strong><span>从首次采集开始，缺失值不画成 0</span></figcaption>
+            <img id="lineChart" alt="累计趋势图" loading="lazy" />
+          </figure>
+          <figure class="chart-card">
+            <figcaption><strong>新增量</strong><span>首次采集只建立基线</span></figcaption>
+            <img id="barChart" alt="新增量柱状图" loading="lazy" />
+          </figure>
+          <figure class="chart-card">
+            <figcaption><strong>附件下载占比</strong><span>最新快照中各附件累计下载分布</span></figcaption>
+            <img id="pieChart" alt="附件下载占比饼图" loading="lazy" />
+          </figure>
+        </section>
+      </section>
+
+      <footer class="footer">
+        数据来自公开的苦力怕论坛帖子页面。完整接口说明见服务端的 <code>/api/v1/openapi.json</code>。
+      </footer>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

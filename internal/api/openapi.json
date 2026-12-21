@@ -1,0 +1,235 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "苦力怕论坛数据获取程序 API",
+    "version": "1.1.0",
+    "description": "只读 JSON API。公开只读模式开启时无需凭证；关闭时除 /healthz、/api/v1/meta 和本文件外需要 Authorization: Bearer <只读 Key>。HTTP 接口不提供任何写操作。"
+  },
+  "servers": [
+    { "url": "/" }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "健康检查",
+        "responses": { "200": { "description": "服务正常", "content": { "application/json": { "schema": { "type": "object", "properties": { "status": { "type": "string", "example": "ok" } } } } } } }
+      }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "summary": "服务元信息",
+        "responses": { "200": { "description": "版本、时区、公开只读状态和限流设置", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": { "summary": "本 OpenAPI 文档", "responses": { "200": { "description": "OpenAPI JSON" } } }
+    },
+    "/api/v1/threads": {
+      "get": {
+        "summary": "列出所有已跟踪帖子及最新快照、最新增量",
+        "responses": {
+          "200": { "description": "帖子列表", "content": { "application/json": { "schema": { "type": "object", "properties": { "threads": { "type": "array", "items": { "$ref": "#/components/schemas/ThreadView" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/v1/threads/{tid}": {
+      "get": {
+        "summary": "读取单个帖子的最新数据和最近一次增量",
+        "parameters": [{ "$ref": "#/components/parameters/tid" }],
+        "responses": {
+          "200": { "description": "帖子详情", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ThreadView" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/threads/{tid}/history": {
+      "get": {
+        "summary": "按时间升序读取采集快照",
+        "parameters": [
+          { "$ref": "#/components/parameters/tid" },
+          { "$ref": "#/components/parameters/from" },
+          { "$ref": "#/components/parameters/to" },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 5000, "default": 1000 }, "description": "返回最近的 N 条快照" }
+        ],
+        "responses": {
+          "200": { "description": "快照列表", "content": { "application/json": { "schema": { "type": "object", "properties": { "thread_id": { "type": "integer" }, "snapshots": { "type": "array", "items": { "$ref": "#/components/schemas/Snapshot" } } } } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/threads/{tid}/increments": {
+      "get": {
+        "summary": "读取新增量（每次抓取/每日/每周/每月）",
+        "parameters": [
+          { "$ref": "#/components/parameters/tid" },
+          { "name": "granularity", "in": "query", "schema": { "type": "string", "enum": ["poll", "day", "week", "month"], "default": "day" } },
+          { "$ref": "#/components/parameters/from" },
+          { "$ref": "#/components/parameters/to" }
+        ],
+        "responses": {
+          "200": { "description": "周期增量列表；没有采集的周期不会出现", "content": { "application/json": { "schema": { "type": "object", "properties": { "thread_id": { "type": "integer" }, "granularity": { "type": "string" }, "periods": { "type": "array", "items": { "$ref": "#/components/schemas/PeriodIncrement" } } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/threads/{tid}/chart": {
+      "get": {
+        "summary": "生成静态图表图片",
+        "parameters": [
+          { "$ref": "#/components/parameters/tid" },
+          { "name": "type", "in": "query", "schema": { "type": "string", "enum": ["line", "bar", "pie"], "default": "line" } },
+          { "name": "metric", "in": "query", "schema": { "type": "string", "enum": ["views", "replies", "downloads"], "default": "views" } },
+          { "name": "granularity", "in": "query", "schema": { "type": "string", "enum": ["poll", "day", "week", "month"], "default": "day" }, "description": "仅 bar 图使用" },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["svg", "png"], "default": "svg" } },
+          { "name": "theme", "in": "query", "schema": { "type": "string", "enum": ["light", "dark"], "default": "light" } }
+        ],
+        "responses": {
+          "200": { "description": "图片文件", "content": { "image/svg+xml": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "description": "帖子不存在或暂无可绘制数据", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/api/v1/threads/{tid}/export": {
+      "get": {
+        "summary": "导出单个帖子的全部数据",
+        "parameters": [
+          { "$ref": "#/components/parameters/tid" },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" }, "description": "csv 为快照明细，每个附件一行" }
+        ],
+        "responses": {
+          "200": { "description": "JSON 数据或 CSV 文件", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ExportThread" } }, "text/csv": { "schema": { "type": "string" } } } },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/export": {
+      "get": {
+        "summary": "导出全部帖子数据（JSON）",
+        "responses": { "200": { "description": "全部帖子、快照与增量", "content": { "application/json": { "schema": { "type": "object", "properties": { "exported_at": { "type": "string", "format": "date-time" }, "threads": { "type": "array", "items": { "$ref": "#/components/schemas/ExportThread" } } } } } } } }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "tid": { "name": "tid", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 }, "description": "苦力怕论坛帖子 ID" },
+      "from": { "name": "from", "in": "query", "schema": { "type": "string" }, "description": "起始时间（含），RFC3339 或 YYYY-MM-DD（按服务时区）" },
+      "to": { "name": "to", "in": "query", "schema": { "type": "string" }, "description": "结束时间（不含）；YYYY-MM-DD 表示包含该日全天（按服务时区）" }
+    },
+    "responses": {
+      "Unauthorized": { "description": "需要只读 Bearer Key", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "RateLimited": { "description": "请求过于频繁", "headers": { "Retry-After": { "schema": { "type": "string" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "帖子不存在", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "BadRequest": { "description": "参数无效", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" } } } }
+      },
+      "Attachment": {
+        "type": "object",
+        "properties": {
+          "aid": { "type": "integer" },
+          "filename": { "type": "string" },
+          "size_text": { "type": "string" },
+          "downloads": { "type": "integer", "nullable": true, "description": "页面显示的累计下载次数；缺失为 null，不补零" }
+        }
+      },
+      "Snapshot": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "thread_id": { "type": "integer" },
+          "captured_at": { "type": "string", "format": "date-time" },
+          "status": { "type": "string", "enum": ["ok", "partial"] },
+          "source": { "type": "string", "enum": ["mobile", "desktop"] },
+          "views": { "type": "integer", "nullable": true },
+          "replies": { "type": "integer", "nullable": true },
+          "downloads_total": { "type": "integer", "nullable": true, "description": "当前原帖所有可下载附件的下载次数合计；任一附件缺失时为 null" },
+          "attachments": { "type": "array", "items": { "$ref": "#/components/schemas/Attachment" } },
+          "warnings": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "AttachmentDelta": {
+        "type": "object",
+        "properties": {
+          "aid": { "type": "integer" },
+          "filename": { "type": "string" },
+          "delta": { "type": "integer", "nullable": true, "description": "新增量，只统计同一附件相邻两次观测都存在的非负增长；首次出现为 0" },
+          "raw_change": { "type": "integer", "nullable": true },
+          "anomaly": { "type": "boolean" },
+          "baseline": { "type": "boolean" }
+        }
+      },
+      "Increment": {
+        "type": "object",
+        "properties": {
+          "snapshot_id": { "type": "integer" },
+          "thread_id": { "type": "integer" },
+          "captured_at": { "type": "string", "format": "date-time" },
+          "views_delta": { "type": "integer", "nullable": true },
+          "replies_delta": { "type": "integer", "nullable": true },
+          "downloads_delta": { "type": "integer", "nullable": true },
+          "views_raw_change": { "type": "integer", "nullable": true },
+          "replies_raw_change": { "type": "integer", "nullable": true },
+          "downloads_raw_change": { "type": "integer", "nullable": true },
+          "views_anomaly": { "type": "boolean" },
+          "replies_anomaly": { "type": "boolean" },
+          "downloads_anomaly": { "type": "boolean" },
+          "attachments": { "type": "array", "items": { "$ref": "#/components/schemas/AttachmentDelta" } }
+        }
+      },
+      "PeriodIncrement": {
+        "type": "object",
+        "properties": {
+          "period_start": { "type": "string", "format": "date-time" },
+          "period_end": { "type": "string", "format": "date-time" },
+          "label": { "type": "string" },
+          "in_progress": { "type": "boolean" },
+          "poll_count": { "type": "integer" },
+          "views_delta": { "type": "integer", "nullable": true },
+          "replies_delta": { "type": "integer", "nullable": true },
+          "downloads_delta": { "type": "integer", "nullable": true },
+          "views_partial": { "type": "boolean" },
+          "replies_partial": { "type": "boolean" },
+          "downloads_partial": { "type": "boolean" }
+        }
+      },
+      "PublicThread": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "url": { "type": "string" },
+          "title": { "type": "string" },
+          "interval_seconds": { "type": "integer" },
+          "status": { "type": "string", "enum": ["pending", "ok", "partial", "error"] },
+          "last_attempt_at": { "type": "string", "format": "date-time" },
+          "last_success_at": { "type": "string", "format": "date-time" },
+          "next_poll_at": { "type": "string", "format": "date-time" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "ThreadView": {
+        "type": "object",
+        "properties": {
+          "thread": { "$ref": "#/components/schemas/PublicThread" },
+          "latest_snapshot": { "allOf": [{ "$ref": "#/components/schemas/Snapshot" }], "nullable": true },
+          "latest_increment": { "allOf": [{ "$ref": "#/components/schemas/Increment" }], "nullable": true }
+        }
+      },
+      "ExportThread": {
+        "type": "object",
+        "properties": {
+          "thread": { "$ref": "#/components/schemas/PublicThread" },
+          "snapshots": { "type": "array", "items": { "$ref": "#/components/schemas/Snapshot" } },
+          "increments": { "type": "array", "items": { "$ref": "#/components/schemas/Increment" } }
+        }
+      }
+    }
+  }
+}

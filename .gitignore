@@ -1,0 +1,19 @@
+# Frontend dependencies and generated Wails bindings
+desktop/frontend/node_modules/
+desktop/frontend/wailsjs/
+desktop/frontend/package.json.md5
+
+# Generated frontend assets; only the placeholder is tracked
+desktop/frontend/dist/*
+!desktop/frontend/dist/.gitkeep
+
+# Local build outputs
+desktop/build/bin/
+desktop/build/windows/installer/
+/dist/
+/tmp/
+
+# Local runtime data
+*.db
+*.db-wal
+*.db-shm
