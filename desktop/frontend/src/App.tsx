@@ -300,7 +300,7 @@ function Shell({ dark }: { dark: boolean }) {
           </div>
           <div className="sidebar-status-row">
             <span>版本</span>
-            <strong className="num">1.1.0</strong>
+            <strong className="num">1.1.1</strong>
           </div>
         </div>
 

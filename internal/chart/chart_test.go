@@ -100,3 +100,34 @@ func TestRenderLineSplitsOnMissingValues(t *testing.T) {
 		t.Fatalf("empty svg")
 	}
 }
+
+func TestIntegerAxisRangeCoversData(t *testing.T) {
+	cases := []struct {
+		minVal      float64
+		maxVal      float64
+		includeZero bool
+	}{
+		{minVal: 63490, maxVal: 63565, includeZero: false},
+		{minVal: 100, maxVal: 108, includeZero: false},
+		{minVal: 0, maxVal: 26, includeZero: true},
+		{minVal: 0, maxVal: 2, includeZero: true},
+	}
+	for _, tc := range cases {
+		r := integerRange(tc.minVal, tc.maxVal, tc.includeZero)
+		got, ticks := integerAxisRange(r)
+		if got.Min > r.Min || got.Max < r.Max {
+			t.Fatalf("axis range [%v,%v] does not cover padded range [%v,%v]", got.Min, got.Max, r.Min, r.Max)
+		}
+		if len(ticks) < 2 {
+			t.Fatalf("got %d ticks for range [%v,%v]", len(ticks), got.Min, got.Max)
+		}
+		if ticks[0].Value != got.Min || ticks[len(ticks)-1].Value != got.Max {
+			t.Fatalf("ticks [%v..%v] do not cover axis range [%v,%v]", ticks[0].Value, ticks[len(ticks)-1].Value, got.Min, got.Max)
+		}
+		for i, tick := range ticks {
+			if i > 0 && tick.Value <= ticks[i-1].Value {
+				t.Fatalf("ticks are not strictly increasing at index %d: %v", i, ticks)
+			}
+		}
+	}
+}

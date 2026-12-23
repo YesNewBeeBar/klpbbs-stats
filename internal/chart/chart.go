@@ -216,8 +216,7 @@ func buildLine(req Request, font *truetype.Font, th theme) (drawable, error) {
 	if len(series) == 0 {
 		return nil, ErrNoData
 	}
-	yr := integerRange(minY, maxY, false)
-	yticks := integerTicks(yr.Min, yr.Max)
+	yr, yticks := integerAxisRange(integerRange(minY, maxY, false))
 	xFormat := "01-02"
 	if len(allPoints) > 1 {
 		span := allPoints[len(allPoints)-1].Sub(allPoints[0])
@@ -296,8 +295,7 @@ func buildBar(req Request, font *truetype.Font, th theme) (drawable, error) {
 	if len(bars) == 0 {
 		return nil, ErrNoData
 	}
-	yr := integerRange(minY, maxY, true)
-	yticks := integerTicks(yr.Min, yr.Max)
+	yr, yticks := integerAxisRange(integerRange(minY, maxY, true))
 	barWidth := 32
 	if n := len(bars); n > 0 {
 		available := width - 160
@@ -538,22 +536,28 @@ func integerRange(minVal, maxVal float64, includeZero bool) gchart.ContinuousRan
 	return gchart.ContinuousRange{Min: minVal, Max: maxVal}
 }
 
-func integerTicks(minVal, maxVal float64) []gchart.Tick {
-	span := maxVal - minVal
+// integerAxisRange 将自动留白后的范围对齐到整数刻度边界，并返回两端都在范围上的刻度。
+// go-chart 在提供显式 Ticks 时会把坐标轴范围改成首尾刻度的值，
+// 因此刻度必须覆盖完整的 Range，否则超出首尾刻度的折线/柱子会被裁掉。
+func integerAxisRange(r gchart.ContinuousRange) (gchart.ContinuousRange, []gchart.Tick) {
+	span := r.Max - r.Min
 	if span <= 0 {
-		return []gchart.Tick{{Value: minVal, Label: commaInt(int64(minVal))}}
+		return r, []gchart.Tick{{Value: r.Min, Label: commaInt(int64(math.Round(r.Min)))}}
 	}
-	rawStep := span / 5
-	step := niceStep(rawStep)
+	step := niceStep(span / 5)
 	if step < 1 {
 		step = 1
 	}
-	start := math.Ceil(minVal/step) * step
-	ticks := make([]gchart.Tick, 0, 8)
-	for v := start; v <= maxVal+step*0.001; v += step {
+	minVal := math.Floor(r.Min/step) * step
+	maxVal := math.Ceil(r.Max/step) * step
+	if maxVal-minVal < step {
+		maxVal = minVal + step
+	}
+	ticks := make([]gchart.Tick, 0, 10)
+	for v := minVal; v <= maxVal+step*0.001; v += step {
 		ticks = append(ticks, gchart.Tick{Value: v, Label: commaInt(int64(math.Round(v)))})
 	}
-	return ticks
+	return gchart.ContinuousRange{Min: minVal, Max: maxVal}, ticks
 }
 
 func niceStep(raw float64) float64 {

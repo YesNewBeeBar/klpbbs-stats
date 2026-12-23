@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "苦力怕论坛数据获取程序 API",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "description": "只读 JSON API。公开只读模式开启时无需凭证；关闭时除 /healthz、/api/v1/meta 和本文件外需要 Authorization: Bearer <只读 Key>。HTTP 接口不提供任何写操作。"
   },
   "servers": [
